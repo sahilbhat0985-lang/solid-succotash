@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Window AI Cutting Optimizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { background:#eef2f7; padding:15px; max-width:520px; margin:auto; padding-bottom:30px; }
+
+  h1 { font-size:22px; text-align:center; margin-bottom:15px; color:#1a237e; }
+  .card { background:#fff; border-radius:12px; padding:15px; margin-bottom:12px; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  h3 { font-size:18px; color:#333; margin-bottom:12px; border-bottom:2px solid #eee; padding-bottom:5px; }
+
+  .row { display:flex; gap:8px; margin-bottom:10px; }
+  .row input { flex:1; padding:12px; border-radius:8px; border:1px solid #ccc; font-size:16px; width: 100%; margin-bottom: 0; outline:none; }
+  
+  button { width:100%; padding:14px; border-radius:8px; border:none; font-size:18px; font-weight:bold; cursor:pointer; margin-bottom:10px; }
+  .btn-add { background:#1a237e; color:#fff; }
+  .btn-img { background:#ff9800; color:#fff; }
+  .btn-wa { background:#25D366; color:#fff; }
+  .btn-clear { background:#ffebee; color:#c62828; }
+  .btn-ai { background:#8e24aa; color:#fff; font-size:20px; padding:16px; }
+
+  /* Notebook Style */
+  .diary-paper {
+    background-color: #fff; background-image: repeating-linear-gradient(#e0e0e0 0px, #e0e0e0 1px, transparent 1px, transparent 40px);
+    border: 1px solid #ccc; border-radius: 8px; overflow: hidden;
+  }
+  .diary-row {
+    display: flex; justify-content: space-between; align-items: center; height: 40px; line-height: 40px; font-size: 20px; font-weight: 600;
+    color: #222; padding: 0 15px; font-family: 'Courier New', Courier, monospace;
+  }
+  .diary-row span:last-child { color: #1a237e; }
+  .section-title { font-size: 16px; font-weight: bold; color: #c62828; background: #ffebee; padding: 8px 15px; border-bottom: 1px solid #ccc; }
+
+  /* Result Style */
+  .result-box { background: #fff; border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+  .result-title { font-size: 16px; font-weight: bold; color: #1a237e; margin-bottom: 10px; border-bottom: 2px solid #eee; padding-bottom: 5px; }
+  .piece-item { font-size: 15px; font-weight: bold; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed #eee; }
+  .piece-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  
+  /* Loader */
+  .loader { display: none; text-align: center; padding: 20px; font-weight: bold; color: #8e24aa; font-size: 16px; }
+  .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #8e24aa; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 0 auto 10px; }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<h1>🪟 Window AI Optimizer</h1>
+
+<div id="mainPage">
+  <div class="card">
+    <h3>Naya Size Add Karein</h3>
+    <div class="row">
+      <input type="number" id="height" placeholder="Height">
+      <input type="number" id="width" placeholder="Width">
+      <input type="number" id="qty" placeholder="Qty">
+    </div>
+    <button class="btn-add" onclick="addWindow()">➕ Add Karein</button>
+  </div>
+
+  <div id="captureArea">
+    <div class="card" id="windowListSection" style="display:none;">
+      <h3>📝 Total Hisaab / Window List</h3>
+      <div class="diary-paper" id="windowList"></div>
+    </div>
+    <div class="card" id="sizeListSection" style="display:none;">
+      <h3>📊 Total Hisaab / Size List</h3>
+      <div class="diary-paper" id="sizeList"></div>
+    </div>
+  </div>
+
+  <div class="card" id="actionSection" style="display:none;">
+    <button class="btn-img" id="downloadBtn" onclick="downloadImage()">📸 Image Banayein (Download)</button>
+    <button class="btn-wa" onclick="sendWhatsApp()">📲 WhatsApp Par Text Bhejein</button>
+    <button class="btn-clear" onclick="clearAll()">🗑️ Sab Clear Karein</button>
+    
+    <button class="btn-ai" onclick="openCuttingPage()">🪄 AI Perfect Plan Nikaalein</button>
+  </div>
+</div>
+
+<div id="cuttingPage" style="display:none; margin-top:20px;">
+  <div class="card">
+    <h3>🪄 Optimized Cutting Plan</h3>
+    
+    <div class="loader" id="loadingMsg">
+      <div class="spinner"></div>
+      AI dimag laga raha hai...<br>0 Waste Plan ban raha hai!
+    </div>
+
+    <div id="cuttingResult"></div>
+    
+    <button onclick="closeCuttingPage()" style="background:#555; margin-top:15px;">⬅️ Back</button>
+  </div>
+</div>
+
+<script>
+  let windows = JSON.parse(localStorage.getItem('windowData') || '[]');
+
+  function save() { localStorage.setItem('windowData', JSON.stringify(windows)); render(); }
+  
+  function addWindow() {
+    const height = parseFloat(document.getElementById('height').value);
+    const width = parseFloat(document.getElementById('width').value);
+    const qty = parseInt(document.getElementById('qty').value);
+    if (!height || !width || !qty) return alert('Height, Width aur Qty, teeno daalein!');
+    const existingIndex = windows.findIndex(w => w.height === height && w.width === width);
+    if (existingIndex !== -1) windows[existingIndex].qty += qty;
+    else windows.push({ height, width, qty });
+    document.getElementById('height').value = ''; document.getElementById('width').value = ''; document.getElementById('qty').value = '';
+    save();
+  }
+  
+  function clearAll() { if(confirm('Clear all data?')) { windows = []; save(); } }
+  
+  function downloadImage() {
+    const captureArea = document.getElementById('captureArea'); const btn = document.getElementById('downloadBtn');
+    btn.innerHTML = "⏳..."; btn.disabled = true;
+    setTimeout(() => {
+      html2canvas(captureArea, { backgroundColor: "#eef2f7", scale: 2 }).then(canvas => {
+        const link = document.createElement('a'); link.download = 'Window-Hisaab.jpg'; link.href = canvas.toDataURL("image/jpeg", 0.9); link.click();
+        btn.innerHTML = "📸 Image Banayein"; btn.disabled = false;
+      });
+    }, 100);
+  }
+  
+  function sendWhatsApp() {
+    if (windows.length === 0) return alert('No data!');
+    let msg = "🪟 *Window Total Hisaab*\n\n*Window List:*\n";
+    windows.forEach(w => msg += `${w.height} - ${w.width} = ${w.qty}\n`);
+    msg += `\n*Total Size List:*\n`;
+    let hT = {}, wT = {};
+    windows.forEach(w => {
+      hT[w.height] = (hT[w.height] || 0) + (w.qty * 2);
+      wT[w.width+1] = (wT[w.width+1] || 0) + (w.qty * 2); // Keeping +1 for WhatsApp text as per previous
+    });
+    msg += `*Heights:*\n`; for (let h in hT) msg += `${h} = ${hT[h]}\n`;
+    msg += `\n*Widths (+1 inch):*\n`; for (let w in wT) msg += `${w} = ${wT[w]}\n`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+  
+  function render() {
+    const wSec = document.getElementById('windowListSection'), sSec = document.getElementById('sizeListSection'), aSec = document.getElementById('actionSection');
+    if (windows.length === 0) { wSec.style.display = 'none'; sSec.style.display = 'none'; aSec.style.display = 'none'; return; }
+    wSec.style.display = 'block'; sSec.style.display = 'block'; aSec.style.display = 'block';
+    let wHtml = ''; windows.forEach(w => { wHtml += `<div class="diary-row"><span>${w.height} - ${w.width}</span><span>= ${w.qty}</span></div>`; });
+    document.getElementById('windowList').innerHTML = wHtml;
+    let hT = {}, wT = {};
+    windows.forEach(w => { hT[w.height] = (hT[w.height] || 0) + (w.qty * 2); wT[w.width+1] = (wT[w.width+1] || 0) + (w.qty * 2); });
+    let sHtml = `<div class="section-title">📏 Heights (x2)</div>`;
+    for (let h in hT) sHtml += `<div class="diary-row"><span>${h}</span><span>= ${hT[h]}</span></div>`;
+    sHtml += `<div class="section-title">📐 Widths (+1 inch, x2)</div>`;
+    for (let w in wT) sHtml += `<div class="diary-row"><span>${w}</span><span>= ${wT[w]}</span></div>`;
+    document.getElementById('sizeList').innerHTML = sHtml;
+  }
+
+  function openCuttingPage() {
+    document.getElementById('mainPage').style.display = 'none';
+    document.getElementById('cuttingPage').style.display = 'block';
+    document.getElementById('cuttingResult').innerHTML = '';
+    document.getElementById('loadingMsg').style.display = 'block';
+    
+    setTimeout(runAI, 100);
+  }
+  
+  function closeCuttingPage() {
+    document.getElementById('cuttingPage').style.display = 'none';
+    document.getElementById('mainPage').style.display = 'block';
+  }
+
+  // ==========================================
+  // AAPKA BHEJA HUA AI ALGORITHM (EXACT)
+  // ==========================================
+  function optimizeCuttingStock(inputString) {
+    const required = {};
+    const entries = inputString.split(',');
+
+    for (let entry of entries) {
+      entry = entry.trim();
+      if (!entry) continue;
+      const match = entry.match(/^([\d.]+)"?\s*[xX*]\s*(.+)$/);
+      if (!match) continue;
+      const size = parseFloat(match[1]);
+      const count = match[2].split('+').reduce((sum, num) => sum + parseInt(num.trim(), 10), 0);
+      if (size > 0 && count > 0) required[size] = (required[size] || 0) + count;
+    }
+
+    const originalRequired = { ...required };
+
+    function getFillerCombo(rem) {
+      const max18 = Math.floor(rem / 18);
+      for (let c18 = max18; c18 >= 0; c18--) {
+        const left = rem - c18 * 18;
+        if (left >= 0 && Math.abs(left % 17) < 1e-9) {
+          const c17 = Math.round(left / 17);
+          return [...Array(c18).fill(18), ...Array(c17).fill(17)];
+        }
+      }
+      return null;
+    }
+
+    function getRemainingNonFillers(inv) {
+      return Object.entries(inv)
+        .filter(([sz, cnt]) => cnt > 0 && Number(sz) !== 18 && Number(sz) !== 17)
+        .map(([sz, cnt]) => ({ size: Number(sz), count: cnt }))
+        .sort((a, b) => b.size - a.size);
+    }
+
+    function findBoardCombination(targetLength, currentCuts, inv, allowHalfTrim) {
+      const usedLength = currentCuts.reduce((a, b) => a + b, 0);
+      const rem = Math.round((targetLength - usedLength) * 100) / 100;
+
+      if (rem === 0) return { cuts: currentCuts, inv };
+
+      if (rem >= 17) {
+        const fillers = getFillerCombo(rem);
+        if (fillers) {
+          const nextInv = { ...inv };
+          for (const f of fillers) if (nextInv[f] && nextInv[f] > 0) nextInv[f]--;
+          return { cuts: [...currentCuts, ...fillers], inv: nextInv };
+        }
+      }
+
+      const candidates = Object.keys(inv).map(Number).filter((sz) => inv[sz] > 0 && sz !== 18 && sz !== 17).sort((a, b) => b - a);
+
+      for (const sz of candidates) {
+        if (sz <= rem) {
+          const nextInv = { ...inv, [sz]: inv[sz] - 1 };
+          const res = findBoardCombination(targetLength, [...currentCuts, sz], nextInv, allowHalfTrim);
+          if (res) return res;
+        }
+        const trimmed = Math.round((sz - 0.5) * 100) / 100;
+        if (allowHalfTrim && trimmed > 0 && trimmed <= rem) {
+          const nextInv = { ...inv, [sz]: inv[sz] - 1 };
+          const res = findBoardCombination(targetLength, [...currentCuts, trimmed], nextInv, allowHalfTrim);
+          if (res) return res;
+        }
+      }
+      return null;
+    }
+
+    const boards144 = [];
+    const boards120 = [];
+    let inventory = { ...required };
+
+    while (getRemainingNonFillers(inventory).length > 0) {
+      const remainingItems = getRemainingNonFillers(inventory);
+      const largestRemaining = remainingItems[0].size;
+      const preferredOrder = largestRemaining > 26 ? [144, 120] : [120, 144];
+
+      let solvedBoard = null;
+      let chosenStock = null;
+
+      for (const stockLen of preferredOrder) {
+        const seedSize = remainingItems[0].size;
+        if (seedSize > stockLen) continue;
+        const seedInv = { ...inventory, [seedSize]: inventory[seedSize] - 1 };
+        const attempt = findBoardCombination(stockLen, [seedSize], seedInv, false);
+        if (attempt) { solvedBoard = attempt; chosenStock = stockLen; break; }
+      }
+
+      if (!solvedBoard) {
+        for (const stockLen of preferredOrder) {
+          const seedSize = remainingItems[0].size;
+          if (seedSize - 0.5 > stockLen) continue;
+          const seedInv = { ...inventory, [seedSize]: inventory[seedSize] - 1 };
+          const attempt = findBoardCombination(stockLen, [seedSize], seedInv, true);
+          if (attempt) { solvedBoard = attempt; chosenStock = stockLen; break; }
+        }
+      }
+
+      if (!solvedBoard) {
+        const stockLen = largestRemaining > 26 ? 144 : 120;
+        let rem = stockLen;
+        const cuts = [];
+        const nextInv = { ...inventory };
+
+        for (const item of remainingItems) {
+          while (nextInv[item.size] > 0 && item.size <= rem) {
+            cuts.push(item.size); nextInv[item.size]--; rem = Math.round((rem - item.size) * 100) / 100;
+          }
+        }
+        while (rem >= 18) { cuts.push(18); if (nextInv[18] > 0) nextInv[18]--; rem -= 18; }
+        while (rem >= 17) { cuts.push(17); if (nextInv[17] > 0) nextInv[17]--; rem -= 17; }
+        solvedBoard = { cuts, inv: nextInv };
+        chosenStock = stockLen;
+      }
+
+      solvedBoard.cuts.sort((a, b) => b - a);
+      inventory = solvedBoard.inv;
+
+      if (chosenStock === 144) boards144.push(solvedBoard.cuts);
+      else boards120.push(solvedBoard.cuts);
+    }
+
+    while ((inventory[18] || 0) > 0 || (inventory[17] || 0) > 0) {
+      if ((inventory[18] || 0) >= 8) {
+        boards144.push(Array(8).fill(18));
+        inventory[18] -= 8;
+      } else {
+        let rem = 120;
+        const cuts = [];
+        while ((inventory[18] || 0) > 0 && rem >= 18) { cuts.push(18); inventory[18]--; rem -= 18; }
+        while ((inventory[17] || 0) > 0 && rem >= 17) { cuts.push(17); inventory[17]--; rem -= 17; }
+        const fillers = getFillerCombo(rem);
+        if (fillers) cuts.push(...fillers);
+        boards120.push(cuts);
+      }
+    }
+
+    const totalCounts = {};
+    let totalCutInches = 0;
+
+    const formatBoards = (boards, stockLen, startIndex) =>
+      boards.map((cuts, idx) => {
+        const sum = cuts.reduce((a, b) => a + b, 0);
+        totalCutInches += sum;
+        cuts.forEach((c) => { totalCounts[c] = (totalCounts[c] || 0) + 1; });
+        return `Piece ${startIndex + idx}: ${cuts.map((c) => `${c}"`).join(' + ')} = ${sum}"`;
+      });
+
+    const lines144 = formatBoards(boards144, 144, 1);
+    const lines120 = formatBoards(boards120, 120, boards144.length + 1);
+    const totalStockInches = boards144.length * 144 + boards120.length * 120;
+
+    return { boards144: lines144, boards120: lines120, totalCounts, summary: { total144Boards: boards144.length, total120Boards: boards120.length, totalStockInches, totalCutInches, totalWastage: totalStockInches - totalCutInches } };
+  }
+
+  // ==========================================
+  // UI RENDER FOR AI RESULT
+  // ==========================================
+  function runAI() {
+    // 1. Prepare input string from Window List
+    let hT = {}, wT = {};
+    windows.forEach(w => {
+        hT[w.height] = (hT[w.height] || 0) + (w.qty * 2);
+        wT[w.width] = (wT[w.width] || 0) + (w.qty * 2); // Note: Width without +1 as per your prompt
+    });
+
+    let sizeStrings = [];
+    for (let h in hT) sizeStrings.push(`${h}" x ${hT[h]}`);
+    for (let w in wT) sizeStrings.push(`${w}" x ${wT[w]}`);
+    
+    let inputString = sizeStrings.join(', ');
+
+    if(sizeStrings.length === 0) {
+        alert("Koi sizes add nahi kiye gaye hain!");
+        closeCuttingPage();
+        return;
+    }
+
+    // 2. Run the Algorithm
+    const result = optimizeCuttingStock(inputString);
+
+    // 3. Render Result
+    let html = '';
+
+    if (result.boards144.length > 0) {
+        html += `<div class="result-box"><div class="result-title">12 ft (144") Stock Pieces</div>`;
+        result.boards144.forEach(line => {
+            html += `<div class="piece-item">${line}</div>`;
+        });
+        html += `</div>`;
+    }
+
+    if (result.boards120.length > 0) {
+        html += `<div class="result-box"><div class="result-title">10 ft (120") Stock Pieces</div>`;
+        result.boards120.forEach(line => {
+            html += `<div class="piece-item">${line}</div>`;
+        });
+        html += `</div>`;
+    }
+
+    html += `<div class="result-box" style="background:#e8f5e9; border-color:#c8e6c9;">
+        <div class="result-title" style="color:#2e7d32;">✅ Total Summary</div>
+        <div class="piece-item" style="color:#2e7d32;">Total 144" Boards: <b>${result.summary.total144Boards}</b></div>
+        <div class="piece-item" style="color:#2e7d32;">Total 120" Boards: <b>${result.summary.total120Boards}</b></div>
+        <div class="piece-item" style="color:#2e7d32;">Total Wastage: <b>${result.summary.totalWastage}"</b></div>
+    </div>`;
+
+    html += `<div class="result-box"><div class="result-title">Total Count of Each Size Produced</div>`;
+    for(let size in result.totalCounts) {
+        html += `<div style="font-size:15px; font-weight:bold; margin-bottom:5px;">${size}" = ${result.totalCounts[size]}</div>`;
+    }
+    html += `</div>`;
+
+    document.getElementById('loadingMsg').style.display = 'none';
+    document.getElementById('cuttingResult').innerHTML = html;
+  }
+
+  render();
+</script>
+</body>
+</html>
